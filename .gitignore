@@ -1,0 +1,19 @@
+node_modules
+.DS_Store
+.env
+.env.*
+dist
+build
+.next
+coverage
+*.log
+
+# React Native
+apps/mobile/android/.gradle
+apps/mobile/android/app/build
+apps/mobile/ios/build
+apps/mobile/ios/Pods
+
+# Prisma
+apps/api/prisma/dev.db
+

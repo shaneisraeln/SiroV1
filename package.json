@@ -1,0 +1,28 @@
+{
+  "name": "siro",
+  "private": true,
+  "packageManager": "npm@10.9.3",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @siro/api run dev",
+    "dev:web": "npm --workspace @siro/web run dev",
+    "lint": "npm -ws run lint",
+    "format": "npm -ws run format",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "db:down": "docker compose -f infra/docker-compose.yml down",
+    "db:migrate": "npm --workspace @siro/api run db:migrate",
+    "db:seed": "npm --workspace @siro/api run db:seed"
+  },
+  "version": "1.0.0",
+  "description": "Offline-first project time tracking platform.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

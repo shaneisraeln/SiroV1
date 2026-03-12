@@ -1,0 +1,251 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  WORKER
+  MANAGER
+  HR
+  FINANCE
+  ADMIN
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  projects        Project[]
+  teams           Team[]
+  payrollModel    PayrollModel?
+  payouts         Payout[]
+  notifications   Notification[]
+  slackConnection SlackConnection?
+}
+
+model User {
+  id           String   @id @default(uuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id])
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  hourlyRate   Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tasksAssigned Task[]    @relation("TaskAssignee")
+  timeLogs      TimeLog[]
+  sentMessages  Message[] @relation("MessageSender")
+  todos         Todo[]
+
+  teamMembers   TeamMember[]
+  payouts       Payout[]
+  notifications Notification[]
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  name        String
+  description String?
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tasks    Task[]
+  timeLogs TimeLog[]
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id])
+  assignedTo  String?
+  assignee    User?        @relation("TaskAssignee", fields: [assignedTo], references: [id])
+  title       String
+  description String?
+  priority    TaskPriority @default(MEDIUM)
+  deadline    DateTime?
+  status      TaskStatus   @default(TODO)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  timeLogs TimeLog[]
+  todos    Todo[]
+}
+
+model TimeLog {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  taskId          String
+  task            Task      @relation(fields: [taskId], references: [id])
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id])
+  startTime       DateTime
+  endTime         DateTime?
+  durationSeconds Int
+  description     String?
+  offlineFlag     Boolean   @default(false)
+  synced          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Team {
+  id        String   @id @default(uuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members  TeamMember[]
+  channels Channel[]
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+}
+
+model Channel {
+  id        String   @id @default(uuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id])
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id])
+  senderId  String
+  sender    User     @relation("MessageSender", fields: [senderId], references: [id])
+  message   String
+  createdAt DateTime @default(now())
+}
+
+enum TodoType {
+  PERSONAL
+  TASK_LINKED
+}
+
+model Todo {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      TodoType
+  text      String
+  completed Boolean  @default(false)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([taskId])
+}
+
+enum PayrollModelType {
+  HOURLY
+}
+
+model PayrollModel {
+  id        String           @id @default(uuid())
+  companyId String
+  company   Company          @relation(fields: [companyId], references: [id])
+  type      PayrollModelType @default(HOURLY)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([companyId])
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+}
+
+model Payout {
+  id           String       @id @default(uuid())
+  companyId    String
+  company      Company      @relation(fields: [companyId], references: [id])
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  periodStart  DateTime
+  periodEnd    DateTime
+  totalSeconds Int
+  amountCents  Int
+  status       PayoutStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([companyId])
+  @@index([userId])
+}
+
+enum NotificationType {
+  TASK_DEADLINE
+  LONG_RUNNING_TIMER
+  OFFLINE_SYNC_REMINDER
+  TEST
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  companyId String
+  company   Company          @relation(fields: [companyId], references: [id])
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  type      NotificationType
+  title     String
+  body      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+}
+
+model SlackConnection {
+  id         String   @id @default(uuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id])
+  webhookUrl String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([companyId])
+}
